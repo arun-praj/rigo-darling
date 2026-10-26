@@ -4,6 +4,28 @@ set -eu
 display="${DISPLAY:-:99}"
 vnc_password="${SUSHI_VNC_PASSWORD:-}"
 vnc_password_file="/app/data/vnc.pass"
+display_number="${display#:}"
+display_number="${display_number%%.*}"
+x_lock_file="/tmp/.X${display_number}-lock"
+x_socket_file="/tmp/.X11-unix/X${display_number}"
+
+if [ -f "$x_lock_file" ]; then
+  lock_pid="$(tr -cd '0-9' < "$x_lock_file")"
+  lock_command=""
+  if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
+    lock_command="$(ps -p "$lock_pid" -o args= 2>/dev/null || true)"
+  fi
+  case "$lock_command" in
+    *Xvfb*"$display"*)
+      echo "Xvfb is already running on display $display (PID $lock_pid)." >&2
+      exit 1
+      ;;
+  esac
+  echo "Removing stale X server lock for display $display."
+  rm -f "$x_lock_file" "$x_socket_file"
+else
+  rm -f "$x_socket_file"
+fi
 
 if [ -z "$vnc_password" ]; then
   echo "SUSHI_VNC_PASSWORD must be set for Docker headful mode." >&2
