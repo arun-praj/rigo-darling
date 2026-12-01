@@ -2,13 +2,25 @@
 export function readAttendanceDom(target: { day: number; weekday: string }): { checkIn?: string; checkOut?: string } {
   const headings = [...document.querySelectorAll('h1, h2, h3')].filter(e => /^my\s+time\s+and\s+attendance$/i.test(e.textContent?.trim() || ''));
   if (headings.length !== 1) throw new Error('attendance-heading-missing-or-ambiguous');
-  const rows = [...(headings[0].parentElement?.querySelectorAll('[dir="row"]') || [])];
-  const matching = rows.filter(row => {
-    // Read only the date badge, never timestamp text elsewhere in the row.
+  const dateParts = (row: Element) => {
+    // RigoHR sometimes renders the day and weekday as separate paragraphs and sometimes as one text label.
     const label = row.firstElementChild;
-    const parts = [...(label?.querySelectorAll('p') || [])].map(e => e.textContent?.trim() || '');
-    return parts.length === 2 && /^\d{1,2}$/.test(parts[0]) && Number(parts[0]) === target.day && parts[1] === target.weekday;
-  });
+    const paragraphs = [...(label?.querySelectorAll('p') || [])].map(e => e.textContent?.trim() || '').filter(Boolean);
+    const text = (paragraphs.length === 2 ? paragraphs.join(' ') : label?.textContent || '').trim().replace(/\s+/g, ' ');
+    const match = /^(\d{1,2})\s+(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/i.exec(text);
+    return match ? { day: Number(match[1]), weekday: match[2] } : undefined;
+  };
+  let matching: Element[] = [];
+  for (let scope = headings[0].parentElement; scope; scope = scope.parentElement) {
+    const semanticRows = [...scope.querySelectorAll('[dir="row"], [role="row"]')];
+    const dateRows = [...scope.querySelectorAll('*')].filter(row => row.children.length > 1 && dateParts(row));
+    const rows = [...new Set([...semanticRows, ...dateRows])];
+    matching = rows.filter(row => {
+      const parts = dateParts(row);
+      return parts?.day === target.day && parts.weekday.toLowerCase() === target.weekday.toLowerCase();
+    });
+    if (matching.length) break;
+  }
   if (matching.length !== 1) throw new Error(matching.length ? 'date-row-ambiguous' : 'date-row-not-found');
   const result: { checkIn?: string; checkOut?: string } = {};
   for (const badge of [...matching[0].children].slice(1)) {

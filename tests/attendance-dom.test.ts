@@ -25,6 +25,10 @@ it('reads both directions independently from the inspected dashboard structure',
     .toEqual({ checkIn: '12:17p', checkOut: '10:01p' });
   expect(await read(row('09', ''))).toEqual({});
 });
+it('finds the date row when the heading and rows are in separate dashboard card sections', async () => {
+  await page.setContent(`<section class="chakra-card"><header><h2>My time and attendance</h2></header><div class="chakra-card__body"><div><div><span>01 Tue</span>${badge('arrow-down-left', '1:01p')}<button><p>Time</p></button></div></div></div></section>`);
+  expect(await page.evaluate(readAttendanceDom, { day: 1, weekday: 'Tue' })).toEqual({ checkIn: '1:01p' });
+});
 it('does not match timestamp digits or the wrong weekday', async () => {
   await expect(read(row('08', badge('arrow-down-left', '9:59a')))).rejects.toThrow('date-row-not-found');
   await expect(read(row('09', '', 'Tue'))).rejects.toThrow('date-row-not-found');
