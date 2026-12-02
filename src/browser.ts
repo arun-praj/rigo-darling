@@ -415,6 +415,10 @@ export class SushiBrowser {
       const dateParts = new Intl.DateTimeFormat('en-US', { timeZone: process.env.SUSHI_TIMEZONE || 'Asia/Kathmandu', day: 'numeric', weekday: 'short' }).format(new Date(`${date}T00:00:00+05:45`));
       const dayNumber = dateParts.match(/\d+/)?.[0];
       const weekday = dateParts.match(/(Sun|Mon|Tue|Wed|Thu|Fri|Sat)/)?.[1];
+      if (dayNumber && weekday) {
+        const rowLabel = new RegExp(`^0?${dayNumber}\\s+${weekday}$`, 'i');
+        await page.getByText(rowLabel).first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
+      }
       const row = await page.evaluate(readAttendanceDom, { day: Number(dayNumber), weekday: weekday || '' }).catch(error => {
         throw new Error(`Sushi attendance could not be read for ${date}: ${error.message}`);
       });
