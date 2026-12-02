@@ -30,7 +30,7 @@ it('finds the date row when the heading and rows are in separate dashboard card 
   expect(await page.evaluate(readAttendanceDom, { day: 1, weekday: 'Tue' })).toEqual({ checkIn: '1:01p' });
 });
 it('ignores nested empty Check-in and Check-out badges in the current dashboard row', async () => {
-  await page.setContent(`<section><h2>My time and attendance</h2><div><div><span>02 Wed</span><div class="badges"><button><svg class="lucide lucide-arrow-down-left"></svg><span>Check-in</span></button><button><svg class="lucide lucide-arrow-up-right"></svg><span>Check-out</span></button><button><span>Leave</span></button><button><span>Time</span></button></div></div></div></section>`);
+  await page.setContent(`<section><h2>My time and attendance</h2><div><div><span>02 Wed</span><div class="badges"><button><svg class="lucide lucide-arrow-down-left"></svg><span>Check-in</span></button><div role="tooltip" hidden>Missing check-in time.</div><button><svg class="lucide lucide-arrow-up-right"></svg><span>Check-out</span></button><div role="tooltip" hidden>Missing check-out time.</div><button><span>Leave</span></button><button><span>Time</span></button></div></div></div></section>`);
   expect(await page.evaluate(readAttendanceDom, { day: 2, weekday: 'Wed' })).toEqual({});
 });
 it('reads nested timestamp badges separately from their grouped controls', async () => {

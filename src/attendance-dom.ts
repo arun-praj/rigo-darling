@@ -27,7 +27,7 @@ export function readAttendanceDom(target: { day: number; weekday: string }): { c
     const values: string[] = [];
     const walker = document.createTreeWalker(badge, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.parentElement?.closest('svg')) {
+      if (!node.parentElement?.closest('svg, [hidden], [aria-hidden="true"], [role="tooltip"], [data-part="content"]')) {
         const value = normalizeText(node.textContent || '');
         if (value) values.push(value);
       }
