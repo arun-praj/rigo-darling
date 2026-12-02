@@ -22,15 +22,37 @@ export function readAttendanceDom(target: { day: number; weekday: string }): { c
     if (matching.length) break;
   }
   if (matching.length !== 1) throw new Error(matching.length ? 'date-row-ambiguous' : 'date-row-not-found');
-  const result: { checkIn?: string; checkOut?: string } = {};
-  for (const badge of [...matching[0].children].slice(1)) {
-    const text = badge.textContent?.trim() || '';
-    if (!/\d/.test(text)) {
-      if (/^(Time|Leave|Check[- ]?in|Check[- ]?out)?$/i.test(text)) continue;
-      throw new Error('attendance-badge-unrecognized');
+  const normalizeText = (value: string) => value.normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, ' ').trim();
+  const badgeTexts = [...matching[0].children].slice(1).flatMap(badge => {
+    const values: string[] = [];
+    const walker = document.createTreeWalker(badge, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest('svg')) {
+        const value = normalizeText(node.textContent || '');
+        if (value) values.push(value);
+      }
     }
-    if (!/^(?:[1-9]|1[0-2]):[0-5]\d\s*[ap](?:m)?$/i.test(text)) throw new Error('attendance-time-unrecognized');
-    const classes = badge.querySelector('svg')?.getAttribute('class') || '';
+    return values;
+  });
+  const timePattern = /^(?:[1-9]|1[0-2]):[0-5]\d\s*[ap](?:m)?$/i;
+  const remainingText = badgeTexts.join(' ')
+    .replace(/(?:[1-9]|1[0-2]):[0-5]\d\s*[ap](?:m)?/gi, '')
+    .replace(/\b(?:check\s*[- ]?\s*in|check\s*[- ]?\s*out|leave|time)\b/gi, '')
+    .replace(/[\s.,:;|/\\-]+/g, '');
+  if (remainingText) throw new Error(/\d/.test(remainingText) ? 'attendance-time-unrecognized' : 'attendance-badge-unrecognized');
+  const timeElements = [...matching[0].querySelectorAll('*')].filter(element => timePattern.test(normalizeText(element.textContent || '')) && ![...element.children].some(child => timePattern.test(normalizeText(child.textContent || ''))));
+  const result: { checkIn?: string; checkOut?: string } = {};
+  for (const element of timeElements) {
+    const text = normalizeText(element.textContent || '');
+    let classes = '';
+    for (let parent = element.parentElement; parent && parent !== matching[0]; parent = parent.parentElement) {
+      const arrows = [...parent.querySelectorAll('svg')].map(svg => svg.getAttribute('class') || '').filter(value => value.includes('arrow-down-left') || value.includes('arrow-up-right'));
+      if (arrows.length) {
+        if (arrows.length !== 1) throw new Error('attendance-direction-unrecognized');
+        classes = arrows[0];
+        break;
+      }
+    }
     const isIn = classes.includes('arrow-down-left');
     const isOut = classes.includes('arrow-up-right');
     if (isIn === isOut) throw new Error('attendance-direction-unrecognized');

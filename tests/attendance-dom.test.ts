@@ -29,6 +29,14 @@ it('finds the date row when the heading and rows are in separate dashboard card 
   await page.setContent(`<section class="chakra-card"><header><h2>My time and attendance</h2></header><div class="chakra-card__body"><div><div><span>01 Tue</span>${badge('arrow-down-left', '1:01p')}<button><p>Time</p></button></div></div></div></section>`);
   expect(await page.evaluate(readAttendanceDom, { day: 1, weekday: 'Tue' })).toEqual({ checkIn: '1:01p' });
 });
+it('ignores nested empty Check-in and Check-out badges in the current dashboard row', async () => {
+  await page.setContent(`<section><h2>My time and attendance</h2><div><div><span>02 Wed</span><div class="badges"><button><svg class="lucide lucide-arrow-down-left"></svg><span>Check-in</span></button><button><svg class="lucide lucide-arrow-up-right"></svg><span>Check-out</span></button><button><span>Leave</span></button><button><span>Time</span></button></div></div></div></section>`);
+  expect(await page.evaluate(readAttendanceDom, { day: 2, weekday: 'Wed' })).toEqual({});
+});
+it('reads nested timestamp badges separately from their grouped controls', async () => {
+  await page.setContent(`<section><h2>My time and attendance</h2><div><div><span>02 Wed</span><div class="badges">${badge('arrow-down-left', '9:32a')}${badge('arrow-up-right', '7:14p')}<button><span>Leave</span></button><button><span>Time</span></button></div></div></div></section>`);
+  expect(await page.evaluate(readAttendanceDom, { day: 2, weekday: 'Wed' })).toEqual({ checkIn: '9:32a', checkOut: '7:14p' });
+});
 it('does not match timestamp digits or the wrong weekday', async () => {
   await expect(read(row('08', badge('arrow-down-left', '9:59a')))).rejects.toThrow('date-row-not-found');
   await expect(read(row('09', '', 'Tue'))).rejects.toThrow('date-row-not-found');
@@ -38,6 +46,7 @@ it('does not match timestamp digits or the wrong weekday', async () => {
 it('rejects unknown directions, malformed times and duplicate timestamps', async () => {
   await expect(read(row('09', badge('clock', '9:59a')))).rejects.toThrow('direction-unrecognized');
   await expect(read(row('09', badge('arrow-down-left', '29:59a')))).rejects.toThrow('time-unrecognized');
+  await expect(read(row('09', '<span>Unknown badge</span>'))).rejects.toThrow('badge-unrecognized');
   await expect(read(row('09', badge('arrow-down-left', '9:59a').repeat(2)))).rejects.toThrow('direction-ambiguous');
 });
 it('finds the redesigned header controls by their accessible names', async () => {
